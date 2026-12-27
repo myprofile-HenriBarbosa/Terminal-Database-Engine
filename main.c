@@ -3,8 +3,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <ctype.h>
-#include "database.h"
-#include "utils.h"
+#include "database/database.h"
+#include "utils/utils.h"
+#include "storage/storage.h"
 
 
 int main(void) {
@@ -22,11 +23,13 @@ int main(void) {
         "list",
         "stats",
         "destroy",
-        "exit"
+        "exit",
+        "save",
+        "load"
     };
 
     while (1) {
-        printf("Type a command:\n");
+        printf("\nType a command:\n");
 
         if (fgets(input, sizeof(input), stdin) == NULL) {
             break;
@@ -40,39 +43,39 @@ int main(void) {
             char *score = strtok(NULL, " \n");
 
             if (name == NULL || score == NULL) {
-                printf("Needs argument (name) and (score) for insert command\n");
+                printf("\nNeeds argument (name) and (score) for insert command\n");
                 continue;
             }
 
             if (isdigit((unsigned char)name[0])) {
-                printf("First letter of argument (name) can't contain a digit\n");
+                printf("\nFirst letter of argument (name) can't contain a digit\n");
             }
             else {
                 int parsedScore;
 
                 if (!parseInt(score, &parsedScore)) {
-                    printf("Invalid third argument (score)\n");
+                    printf("\nInvalid third argument (score)\n");
                     continue;
                 }
 
                 DBResult code = db_insert(&db, name, parsedScore);
 
                 if (code == DB_SUCCESS)
-                    printf("Successfully inserted record of %s\n", name);
+                    printf("\nSuccessfully inserted record of %s\n", name);
                 else if (code == DB_ERR_NAME_LENGTH) {
-                    printf("(name) argument must not surpass limit of 19 characters\n");
+                    printf("\n(name) argument must not surpass limit of 19 characters\n");
                     continue;
                 }
                 else if (code == DB_ERR_DUPLICATE) {
-                    printf("Record of %s already exists, error: Duplicate\n", name);
+                    printf("\nRecord of %s already exists, error: Duplicate\n", name);
                     continue;
                 }
                 else if (code == DB_FAILURE) {
-                    printf("Failed to allocate database storage\n");
+                    printf("\nFailed to allocate database storage\n");
                     continue;
                 }
                 else {
-                    printf("Error: out of memory\n");
+                    printf("\nError: out of memory\n");
                     continue;
                 }
             }
@@ -82,24 +85,24 @@ int main(void) {
             char *name = strtok(NULL, " \n");
 
             if (name == NULL) {
-                printf("Needs argument (name) for delete command\n");
+                printf("\nNeeds argument (name) for delete command\n");
             }
             else {
                 DBResult code = db_delete(&db, name);
 
                 if (code == DB_NOTFOUND) {
-                    printf("Error: record of %s not found\n", name);
+                    printf("\nError: record of %s not found\n", name);
                     continue;
                 }
                 else {
-                    printf("Successfully deleted record of %s\n", name);
+                    printf("\nSuccessfully deleted record of %s\n", name);
                     continue;
                 }
             }
         }
 
         if (strcmp(cmd, "listcmds") == 0) {
-            printf("List of commands:\n");
+            printf("\nList of commands:\n");
 
             int count = sizeof(listCmds) / sizeof(listCmds[0]);
 
@@ -112,17 +115,17 @@ int main(void) {
             char *name = strtok(NULL, " \n");
 
             if (!db.size) {
-                printf("Current database doesn't have any records inserted,\n use the insert command.\n");
+                printf("\nCurrent database doesn't have any records inserted,\n use the insert command.\n");
             }
 
             if (name) {
                 int idx = findIndexByName(&db, name);
                 
                 if (idx == DB_FAILURE) {
-                    printf("Record of %s not found\n", name);
+                    printf("\nRecord of %s not found\n", name);
                     continue;
                 }
-                printf("Record %d: \n", idx);
+                printf("\nRecord %d: \n", idx);
                 printf("---------------------------------\n");
                 printf("Name: %s\n", name);
                 printf("Score: %d\n", db.records[idx].score);
@@ -132,8 +135,8 @@ int main(void) {
             }
 
             for (size_t i = 0; i < db.size; i++) {
-                printf("\nRecord %zu: \n", i);
-                printf("---------------------------------\n");
+                printf("\nRecord %zu: ", i);
+                printf("\n---------------------------------\n");
                 printf("Name: %s\n", db.records[i].name);
                 printf("Score: %d\n", db.records[i].score);
                 printf("Id: %u\n", db.records[i].id);
@@ -146,42 +149,90 @@ int main(void) {
             char *score = strtok(NULL, " \n");
 
             if (name == NULL || score == NULL) {
-                printf("Needs arguments (name) and (score) for command 'replaceScore'\n");
+                printf("\nNeeds arguments (name) and (score) for command 'replaceScore'\n");
                 continue;
             }
 
             int parsedScore;
 
             if (!parseInt(score, &parsedScore)) {
-                printf("Invalid score!\n");
+                printf("\nInvalid score!\n");
                 continue;
             }
 
             DBResult code = replaceScore(&db, name, parsedScore);
 
             if (code == DB_NOTFOUND) {
-                printf("Error: record of %s was not found\n", name);
+                printf("\nError: record of %s was not found\n", name);
                 continue;
             }
 
-            printf("Successfully replaced the score on record of %s\n", name);
+            printf("\nSuccessfully replaced the score on record of %s\n", name);
         }
 
         if (strcmp(cmd, "stats") == 0) {
-            printf("--------------------------\n");
+            printf("\n--------------------------\n");
             printf("> Size: %zu\n", db.size);
             printf("> Capacity: %zu\n", db.capacity);
-            printf("--------------------------\n");
+            printf("\n--------------------------\n");
         }
 
         if (strcmp(cmd, "destroy") == 0) {
             db_destroy(&db);
-            printf("Resetted database\n");
+            printf("\nResetted database\n");
         }
 
         if (strcmp(cmd, "exit") == 0) {
-            printf("Leaving application\n");
+            printf("\nLeaving application\n");
             break;
+        }
+
+        if (strcmp(cmd, "save") == 0) {
+            char *filename = strtok(NULL, " \n");
+            if (!filename) {
+                printf("Command 'save' needs argument (filename)\n");
+                continue;
+            }
+
+            size_t len = strlen(filename);
+
+                          //condition is true when different
+                          // vvv
+            if (len < 5 || strcmp(filename + len - 4, ".bin")) {
+                printf("Please input a valid file name\n");
+                continue;
+            }
+
+            if (db_save(&db, filename) == DB_FAILURE) {
+                perror("Error while saving database\n");
+                continue;
+            }
+            printf("Successfully saved Database data into %s\n", filename);
+        }
+
+        if (strcmp(cmd, "load") == 0) {
+            char *filename = strtok(NULL, " \n");
+            if (!filename) {
+                printf("\nCommand 'load' needs argument (filename)\n");
+                continue;
+            }
+
+            size_t len = strlen(filename);
+
+                          //condition is true when different
+                          // vvv
+            if (len < 5 || strcmp(filename + len - 4, ".bin")) {
+                printf("Please input a valid file name\n");
+                continue;
+            }
+
+            if (db_load(&db, filename) == DB_FAILURE) {
+                perror("Error while loading database\n");
+                continue;
+            }
+
+            printf("\nSuccessfully loaded database from %s\n", filename);
+            continue;
         }
     }
 

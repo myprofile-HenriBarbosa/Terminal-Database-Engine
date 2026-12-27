@@ -1,9 +1,10 @@
 #include <stdlib.h>
 #include "database.h"
-#include "utils.h"
+#include "../utils/utils.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include "storage/storage.h"
 
 DBResult db_delete(Database *db, const char *name) {
     int id = findIndexByName(db, name);

@@ -1,9 +1,10 @@
 #include <errno.h>
 #include <stdlib.h>
-#include <stdbool.h>
 #include <string.h>
 #include "utils.h"
 #include <limits.h>
+#include <stdbool.h>
+
 
 bool parseInt(const char *input, int *out)
 {
