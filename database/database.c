@@ -4,11 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
-#include "storage/storage.h"
+#include "../storage/storage.h"
 
 DBResult db_delete(Database *db, const char *name) {
     int id = findIndexByName(db, name);
-    if (id == -1) return DB_NOTFOUND; 
+    if (id == DB_NOTFOUND) return id; 
 
     size_t records_after = db->size - (size_t)id - 1;
 
@@ -26,7 +26,7 @@ DBResult db_delete(Database *db, const char *name) {
 
 DBResult replaceScore(Database *db, const char *name, int val) {
     int id = findIndexByName(db, name);
-    if (id == -1) return DB_NOTFOUND; //not found error code
+    if (id == DB_NOTFOUND) return id; //not found error code
 
     db->records[id].score = val;
     return DB_SUCCESS;
@@ -43,13 +43,19 @@ void db_destroy(Database *db) {
 
 static DBResult growCapacity(Database *db) {
     if (db->capacity > SIZE_MAX / sizeof(Record) / 2) {
-        return DB_FAILURE;
+        return DB_OVERFLOW;
     }
+
+    if (db->capacity == 0) {
+        db->capacity = 2;
+        return DB_SUCCESS;
+    }
+
 
     size_t newCap = db->capacity * 2;
 
     Record *temp = realloc(db->records, newCap * sizeof(Record));
-    if (temp == NULL) return DB_FAILURE;
+    if (temp == NULL) return DB_NOTFOUND;
 
     memset(
         temp + db->capacity,
@@ -68,13 +74,13 @@ DBResult db_insert(Database *db, const char *name, int score) {
         return DB_ERR_NAME_LENGTH; //code error for surpassing name length
     }
 
-    if (findIndexByName(db,name) != -1) {
+    if (findIndexByName(db,name) != DB_NOTFOUND) {
         return DB_ERR_DUPLICATE; //code error for duplicates
     }
 
     if (db->records == NULL) {
         db->records = calloc(db->capacity, sizeof(Record));
-        if (db->records == NULL) return DB_FAILURE;
+        if (db->records == NULL) return DB_NOTFOUND;
     }
 
     if (db->size == db->capacity) {
@@ -83,10 +89,11 @@ DBResult db_insert(Database *db, const char *name, int score) {
             return result;
     }
 
+    
     Record usr = {.id = db->nextId++, .score = score};
     snprintf(usr.name, sizeof(usr.name), "%s", name);
 
     db->records[db->size++] = usr;
     return DB_SUCCESS;
 }
-
+//plz figure out why insert not working

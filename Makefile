@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -std=c17 -Wall -Wextra -MMD -MP
-CPPFLAGS = -I database -I utils -I storage
-OBJECTS = main.o database/database.o utils/utils.o storage/storage.o 
+CPPFLAGS = -I database -I utils -I storage -I serialization
+OBJECTS = main.o database/database.o utils/utils.o storage/storage.o serialization/serialization.o
 DEPS = $(OBJECTS:.o=.d)
 
 database.exe: $(OBJECTS)

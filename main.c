@@ -50,35 +50,19 @@ int main(void) {
             if (isdigit((unsigned char)name[0])) {
                 printf("\nFirst letter of argument (name) can't contain a digit\n");
             }
-            else {
-                int parsedScore;
+            
+            int parsedScore;
 
-                if (!parseInt(score, &parsedScore)) {
-                    printf("\nInvalid third argument (score)\n");
-                    continue;
-                }
-
-                DBResult code = db_insert(&db, name, parsedScore);
-
-                if (code == DB_SUCCESS)
-                    printf("\nSuccessfully inserted record of %s\n", name);
-                else if (code == DB_ERR_NAME_LENGTH) {
-                    printf("\n(name) argument must not surpass limit of 19 characters\n");
-                    continue;
-                }
-                else if (code == DB_ERR_DUPLICATE) {
-                    printf("\nRecord of %s already exists, error: Duplicate\n", name);
-                    continue;
-                }
-                else if (code == DB_FAILURE) {
-                    printf("\nFailed to allocate database storage\n");
-                    continue;
-                }
-                else {
-                    printf("\nError: out of memory\n");
-                    continue;
-                }
+            if (!parseInt(score, &parsedScore)) {
+                printf("\nInvalid third argument (score)\n");
+                continue;
             }
+
+            DBResult code = db_insert(&db, name, parsedScore);
+
+            const char *result = db_handlerror(code);
+            printf("%s\n", result);
+            continue;
         }
 
         if (strcmp(cmd, "delete") == 0) {
@@ -119,9 +103,9 @@ int main(void) {
             }
 
             if (name) {
-                int idx = findIndexByName(&db, name);
+                signed int idx = findIndexByName(&db, name);
                 
-                if (idx == DB_FAILURE) {
+                if (idx == DB_NOTFOUND) {
                     printf("\nRecord of %s not found\n", name);
                     continue;
                 }
@@ -171,6 +155,12 @@ int main(void) {
         }
 
         if (strcmp(cmd, "stats") == 0) {
+            char *next = strtok(NULL, " \n");
+
+            if (next) {
+                printf("\n'stats' command doesn't need any arguments\n");
+            }
+
             printf("\n--------------------------\n");
             printf("> Size: %zu\n", db.size);
             printf("> Capacity: %zu\n", db.capacity);
@@ -203,10 +193,28 @@ int main(void) {
                 continue;
             }
 
-            if (db_save(&db, filename) == DB_FAILURE) {
-                perror("Error while saving database\n");
+            DBResult code = db_save(&db, filename);
+
+            if (code == DB_NOTFOUND) {
+                printf("\nCouldn't find file\n");
                 continue;
             }
+
+            if (code == DB_OVERFLOW) {
+                printf("\nAn Overflow occured while saving the file\n");
+                continue;
+            }
+            
+            if (code == DB_WRITE_ERR) {
+                printf("\nError while writing to the file\n");
+                continue;
+            }
+
+            if (code == DB_FILE_ERR) {
+                printf("\nError while closing the file\n");
+                continue;
+            }
+
             printf("Successfully saved Database data into %s\n", filename);
         }
 
@@ -215,19 +223,31 @@ int main(void) {
             if (!filename) {
                 printf("\nCommand 'load' needs argument (filename)\n");
                 continue;
-            }
+            }    
 
             size_t len = strlen(filename);
 
                           //condition is true when different
                           // vvv
             if (len < 5 || strcmp(filename + len - 4, ".bin")) {
-                printf("Please input a valid file name\n");
+                printf("\nPlease input a valid file name\n");
                 continue;
             }
 
-            if (db_load(&db, filename) == DB_FAILURE) {
-                perror("Error while loading database\n");
+            DBResult code = db_load(&db, filename);
+
+            if (code == DB_MEMORY_ERR) {
+                perror("\nMemory error\n");
+                continue;
+            }
+
+            if (code == DB_OVERFLOW) {
+                printf("\nInteger overflow error\n");
+                continue;
+            }
+
+            if (code == DB_READ_ERR) {
+                printf("\nAn error occured while retrieving info from database\n");
                 continue;
             }
 

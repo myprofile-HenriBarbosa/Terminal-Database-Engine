@@ -6,4 +6,5 @@
 
 bool parseInt(const char *input, int *out);
 int findIndexByName(Database *db, const char *name);
+const char *db_handlerror(DBResult result);
 #endif
